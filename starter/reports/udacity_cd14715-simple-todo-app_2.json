@@ -67,7 +67,7 @@
             "suggestion": "Validate arguments at the boundary and add unit tests for empty, wildcard and quote-containing inputs that assert db.query receives a placeholder string and a params array."
           }
         ],
-        "overallScore": 8,
+        "overallScore": 0,
         "summary": "The three new functions (searchTodos, searchTodosByStatus, getTodosByUser; new-file lines 115-147) all build SQL by interpolation or concatenation, so each is SQL-injectable. Every existing function in the file uses $1/$2 placeholders. Secondary problems: unescaped LIKE wildcards, no pagination or ORDER BY, SELECT * with unmapped created_at/createdAt casts, and completed typed as string. Limitations: the code-quality agent could not find the file in a local workspace and worked from the PR patch and supplied context. It did not run ESLint. The database layer is a mock returning [], so real exploitability (stacked queries, privileges) and whether userId comes from an authenticated session are unverified. Review duration was not measured and is reported as 0."
       },
       "testCoverage": {
@@ -199,7 +199,7 @@
   ],
   "summary": {
     "totalFiles": 1,
-    "overallScore": 5,
+    "overallScore": 0,
     "criticalIssues": 3,
     "highPriorityTests": 6,
     "refactoringOpportunities": 5

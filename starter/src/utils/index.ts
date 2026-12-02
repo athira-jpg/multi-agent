@@ -6,6 +6,7 @@
 
 export { logger } from './logger.js';
 export { ReportGenerator } from './report-generator.js';
+export { applyReviewScores, scoreCodeQuality } from './scoring.js';
 
 export { RateLimiter, globalRateLimiter, withRateLimit } from './rate-limiter.js';
 export {

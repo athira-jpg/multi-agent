@@ -4,7 +4,7 @@
 
 | Metric | Value |
 |--------|-------|
-| **Overall Score** | 15/100 |
+| **Overall Score** | 21/100 |
 | **Files Reviewed** | 1 |
 | **Critical Issues** | 0 |
 | **High Priority Tests** | 15 |
@@ -31,7 +31,7 @@
 
 ### 📄 `src/premium.ts`
 
-**Quality Score:** 22/100 | **Coverage:** ~0%
+**Quality Score:** 21/100 | **Coverage:** ~0%
 
 #### Issues (13)
   - Line 115: `high` chargeCard never contacts a payment gateway. It inserts a row into `payments` with the hardcoded status 'completed' and returns true if the insert does not throw. processPremiumPayment then upgrades the user, so a subscription is granted without any real charge. The payment row (line 117) has no user id, currency or gateway transaction id, so it cannot be reconciled or refunded. Line 116 says 'Simulate', but nothing prevents this path from running in production. Callers and deployment are not visible in the PR, so how it is used is unknown.

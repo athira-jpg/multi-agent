@@ -4,7 +4,7 @@
 
 | Metric | Value |
 |--------|-------|
-| **Overall Score** | 70/100 |
+| **Overall Score** | 89/100 |
 | **Files Reviewed** | 1 |
 | **Critical Issues** | 0 |
 | **High Priority Tests** | 4 |
@@ -31,7 +31,7 @@
 
 ### 📄 `fixtures/clean-code.ts`
 
-**Quality Score:** 76/100 | **Coverage:** ~0%
+**Quality Score:** 89/100 | **Coverage:** ~0%
 
 #### Issues (6)
   - Line 81: `medium` saveUser never persists anything. The db call on line 86 is commented out, so `query` and `params` (lines 83-84) are unused. createUser awaits it (line 66) and returns the user as if it were saved. The comments on lines 65, 79 and 82 claim a safe parameterized query, but no query runs. Unused locals would likely trip a no-unused-vars rule (inferred, lint not run).

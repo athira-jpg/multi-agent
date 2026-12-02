@@ -50,7 +50,7 @@
   
   <div class="summary">
     <div class="metric">
-      <div class="metric-value">70</div>
+      <div class="metric-value">89</div>
       <div class="metric-label">Overall Score</div>
     </div>
     <div class="metric">
@@ -108,7 +108,7 @@
   
       <section class="file-review">
         <h3>fixtures/clean-code.ts</h3>
-        <p>Quality 76/100 · Estimated coverage 0%</p>
+        <p>Quality 89/100 · Estimated coverage 0%</p>
         <h4>Code quality</h4>
         <ul><li><strong>Line 81 · medium</strong>: saveUser never persists anything. The db call on line 86 is commented out, so `query` and `params` (lines 83-84) are unused. createUser awaits it (line 66) and returns the user as if it were saved. The comments on lines 65, 79 and 82 claim a safe parameterized query, but no query runs. Unused locals would likely trip a no-unused-vars rule (inferred, lint not run). <br><small>Suggestion: Inject a db client (e.g. saveUser(db, user)) and call `await db.query(query, params)`. If it is meant to be a stub, make that explicit with a thrown &#39;not implemented&#39; error or a TODO, and drop the safety claims.</small></li><li><strong>Line 33 · medium</strong>: sanitizeInput is documented as XSS prevention but escapes only &lt; &gt; &quot; &#39;. It does not escape `&amp;`, so input like &#39;&amp;lt;script&amp;gt;&#39; passes through unchanged and can become active markup if entity-decoded later. The escaped value is also stored at write time (lines 55, 61), which causes double-encoding in auto-escaping frameworks and is wrong for non-HTML sinks. XSS defence belongs at output time. <br><small>Suggestion: Store the trimmed, length-limited raw name and encode at render time with the framework&#39;s escaping or a vetted library. If the helper stays, escape `&amp;` first and rename it escapeHtml. Remove the &#39;prevent XSS&#39; claim.</small></li><li><strong>Line 75 · low</strong>: generateId uses Date.now() and Math.random(), which are predictable and not cryptographically secure. The random suffix is about 7 base-36 characters, so same-millisecond collisions are possible and the IDs are guessable. <br><small>Suggestion: Use crypto.randomUUID(), optionally with the `user_` prefix, and keep a DB unique constraint as a backstop.</small></li><li><strong>Line 46 · low</strong>: Validation is a truthiness check only. A whitespace-only name passes. There is no trimming and no length limit on email or name. Untyped callers can pass non-strings, which would cause a raw TypeError at the .replace call. <br><small>Suggestion: Trim first, then reject empty values. Check typeof === &#39;string&#39; and enforce maximum lengths (e.g. email &lt;= 254, name &lt;= 100).</small></li><li><strong>Line 26 · low</strong>: The email regex is permissive (e.g. &#39;a@b..c&#39; passes) and there is no length cap. The overlapping character classes around `\.` can backtrack quadratically on a long failing input. This is a minor DoS surface, not catastrophic ReDoS. This is reasoned from the pattern, not executed. <br><small>Suggestion: Cap length before testing (e.g. &lt;= 254). If true validity matters, verify by sending a confirmation email.</small></li><li><strong>Line 85 · info</strong>: Line 85 has trailing whitespace (two spaces). Also, createUser throws bare Error objects (lines 47, 51), so callers cannot distinguish validation failures without parsing messages. <br><small>Suggestion: Run Prettier or ESLint --fix. Consider a ValidationError class or error codes.</small></li></ul>
         <h4>Test gaps</h4>

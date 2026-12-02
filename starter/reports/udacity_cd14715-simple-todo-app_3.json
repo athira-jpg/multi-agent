@@ -102,7 +102,7 @@
             "suggestion": "Add src/premium.test.ts covering pricing and rounding, expiry boundaries, amount validation, charge-then-upgrade failure and access checks, inject db and the payment gateway, and remove the warning banners once tests exist."
           }
         ],
-        "overallScore": 22,
+        "overallScore": 21,
         "summary": "Code-quality analyzer result (reviewed from the patch plus repo context; callers, DB schema and deployment are not visible, so the authorization and column-type findings are risks to verify). The module has serious payment-handling problems: chargeCard writes a 'completed' row without charging anyone yet the user is upgraded, charge and upgrade are not atomic or idempotent, and raw PAN/CVV are handled server-side. It also has correctness bugs in float money math, the amount check, card validation, the expiry check, and an access check that fails open on an Invalid Date. Note: the agent's example amounts were recomputed by the orchestrator (premium total is 11.07891, not 11.1788x). The test-coverage analyzer additionally identified the unvalidated-runtime-tier issue (see recommendations), which the code-quality analyzer did not report."
       },
       "testCoverage": {
@@ -366,7 +366,7 @@
   ],
   "summary": {
     "totalFiles": 1,
-    "overallScore": 15,
+    "overallScore": 21,
     "criticalIssues": 0,
     "highPriorityTests": 15,
     "refactoringOpportunities": 9

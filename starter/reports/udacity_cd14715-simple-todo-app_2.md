@@ -4,7 +4,7 @@
 
 | Metric | Value |
 |--------|-------|
-| **Overall Score** | 5/100 |
+| **Overall Score** | 0/100 |
 | **Files Reviewed** | 1 |
 | **Critical Issues** | 3 |
 | **High Priority Tests** | 6 |
@@ -31,7 +31,7 @@
 
 ### 📄 `src/todo.ts`
 
-**Quality Score:** 8/100 | **Coverage:** ~0%
+**Quality Score:** 0/100 | **Coverage:** ~0%
 
 #### Issues (8)
   - Line 121: `critical` SQL injection in searchTodos. The keyword is interpolated into two LIKE clauses and db.query is called with no params. An input such as ' OR '1'='1 returns every todo, and UNION or stacked-statement payloads are possible. Impact depends on the real driver, which is unverified because the repo database is a mock. The code breaks the file's own parameterized-query convention.

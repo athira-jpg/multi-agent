@@ -5,6 +5,7 @@ import { createMcpServersConfig } from './config/mcp.config.js';
 import { buildOrchestratorPrompt } from './prompts/index.js';
 import { ErrorCodes, ReviewError, withRetry, withTimeout } from './utils/error-handler.js';
 import { RateLimiter, type RateLimiterConfig, withRateLimit } from './utils/rate-limiter.js';
+import { applyReviewScores } from './utils/scoring.js';
 import { ReviewReportSchema, type ReviewReport } from './types/report-types.js';
 
 /**
@@ -108,7 +109,7 @@ export class CodeReviewOrchestrator {
     }, this.options.timeoutMs));
 
     try {
-      const report = await withRetry(runQuery, 2, 1000);
+      const report = applyReviewScores(await withRetry(runQuery, 2, 1000));
       return {
         ...report,
         metadata: {

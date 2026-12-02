@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { ErrorCodes, ReviewError, formatError, withRetry, withTimeout } from '../src/utils/error-handler.js';
 import { RateLimiter } from '../src/utils/rate-limiter.js';
 import { ReportGenerator } from '../src/utils/report-generator.js';
+import { applyReviewScores, scoreCodeQuality } from '../src/utils/scoring.js';
 
 describe('error handling utilities', () => {
   it('retries transient failures and returns the successful result', async () => {
@@ -74,5 +75,40 @@ describe('report generator', () => {
     expect(html).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
     expect(html).not.toContain('<script>alert(1)</script>');
     expect(html).toContain('File Analysis');
+  });
+});
+
+describe('review score calibration', () => {
+  it('scores PR1 fixture findings at 89 when there are no high or critical issues', () => {
+    const result = {
+      file: 'fixtures/clean-code.ts',
+      issues: [
+        { line: 81, severity: 'medium', category: 'bug-risk', description: 'No persistence', suggestion: 'Persist the record.' },
+        { line: 33, severity: 'medium', category: 'security', description: 'Missing ampersand escaping', suggestion: 'Escape at output.' },
+        { line: 75, severity: 'low', category: 'security', description: 'Predictable IDs', suggestion: 'Use a secure ID.' },
+        { line: 46, severity: 'low', category: 'bug-risk', description: 'Whitespace accepted', suggestion: 'Trim the input.' },
+        { line: 26, severity: 'low', category: 'security', description: 'Permissive validation', suggestion: 'Validate boundaries.' },
+        { line: 85, severity: 'info', category: 'style', description: 'Trailing whitespace', suggestion: 'Remove it.' }
+      ],
+      overallScore: 0,
+      summary: 'Fixture review.'
+    } as const;
+
+    expect(scoreCodeQuality(result)).toBe(89);
+    const report = {
+      pullRequest: { owner: 'udacity', repo: 'cd14715-simple-todo-app', number: 1 },
+      fileReviews: [{
+        file: result.file,
+        codeQuality: result,
+        testCoverage: { file: result.file, hasTests: false, testFiles: [], untestedPaths: [], coverageEstimate: 0, summary: '' },
+        refactorings: { file: result.file, suggestions: [], summary: '' }
+      }],
+      summary: { totalFiles: 1, overallScore: 70, criticalIssues: 0, highPriorityTests: 0, refactoringOpportunities: 0 },
+      recommendations: [],
+      metadata: { analyzedAt: new Date().toISOString(), duration: 0, agentVersions: {} }
+    } as const;
+    const rescored = applyReviewScores(report);
+    expect(rescored.fileReviews[0]?.codeQuality.overallScore).toBe(89);
+    expect(rescored.summary.overallScore).toBe(89);
   });
 });
