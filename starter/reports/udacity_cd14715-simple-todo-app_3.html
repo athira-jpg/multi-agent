@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Code Review Report</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      max-width: 1000px;
+      margin: 0 auto;
+      padding: 24px;
+      background: #f8f9fa;
+      color: #212529;
+    }
+    h1 { color: #2c3e50; border-bottom: 3px solid #3498db; padding-bottom: 12px; }
+    .summary {
+      background: white;
+      padding: 24px;
+      border-radius: 8px;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+      margin: 24px 0;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 16px;
+    }
+    .metric { text-align: center; }
+    .metric-value { font-size: 2em; font-weight: bold; color: #3498db; }
+    .metric-label { color: #6c757d; font-size: 0.9em; }
+    ul { list-style: none; padding: 0; }
+    li { padding: 12px; margin: 8px 0; border-radius: 4px; background: white; }
+    .rec-critical { border-left: 4px solid #e74c3c; }
+    .rec-high { border-left: 4px solid #f39c12; }
+    .rec-medium { border-left: 4px solid #3498db; }
+    .rec-low { border-left: 4px solid #27ae60; }
+    .priority { font-weight: bold; margin-right: 8px; }
+    .rec-critical .priority { color: #e74c3c; }
+    .rec-high .priority { color: #f39c12; }
+    .rec-medium .priority { color: #3498db; }
+    .rec-low .priority { color: #27ae60; }
+    .file-review { border-top: 1px solid #dee2e6; padding: 16px 0; }
+    .file-review li { list-style: disc; margin-left: 20px; }
+    pre { white-space: pre-wrap; overflow-wrap: anywhere; background: #f1f3f5; padding: 12px; }
+    footer { text-align: center; color: #6c757d; margin-top: 32px; font-size: 0.9em; }
+  </style>
+</head>
+<body>
+  <h1>🔍 Code Review Report</h1>
+  
+  <div class="summary">
+    <div class="metric">
+      <div class="metric-value">15</div>
+      <div class="metric-label">Overall Score</div>
+    </div>
+    <div class="metric">
+      <div class="metric-value">1</div>
+      <div class="metric-label">Files Reviewed</div>
+    </div>
+    <div class="metric">
+      <div class="metric-value">0</div>
+      <div class="metric-label">Critical Issues</div>
+    </div>
+    <div class="metric">
+      <div class="metric-value">15</div>
+      <div class="metric-label">Tests Needed</div>
+    </div>
+    <div class="metric">
+      <div class="metric-value">9</div>
+      <div class="metric-label">Refactorings</div>
+    </div>
+  </div>
+
+  <h2>🎯 Top Recommendations</h2>
+  <ul>
+      <li class="rec-critical">
+        <span class="priority">[CRITICAL]</span>
+        <strong>payment-integrity</strong>: Do not merge as-is. chargeCard (line 115) only inserts a &#39;completed&#39; row and charges nothing, yet processPremiumPayment then grants the subscription. Replace it with a real payment-gateway integration (injected PaymentGateway interface, gateway transaction id, status from the gateway) or make clear it is a non-production stub that cannot run outside tests. Also make charge and upgrade atomic and idempotent: pass an idempotency key, record a pending payment with user_id, then complete the payment and upsert the subscription in one transaction, with refund or reconciliation if the upgrade fails (lines 45-52, 141).
+        <br><small>Files: src/premium.ts</small>
+      </li>
+    
+      <li class="rec-critical">
+        <span class="priority">[CRITICAL]</span>
+        <strong>security-pci</strong>: Stop accepting raw PAN and CVV on the server (PaymentDetails, line 16). Use gateway tokenization or hosted fields so only an opaque payment-method token reaches this code, and never log card objects (line 124). Also derive userId from the authenticated session, or enforce ownership, in processPremiumPayment, hasFeatureAccess and getUserSubscription (lines 27, 150, 175). The authorization risk depends on callers not visible in this PR and should be verified.
+        <br><small>Files: src/premium.ts</small>
+      </li>
+    
+      <li class="rec-high">
+        <span class="priority">[HIGH]</span>
+        <strong>input-validation</strong>: Validate inputs at runtime, not only through TypeScript types. An unrecognized tier gives PRICING[tier] undefined, so the price is NaN and the check at line 40 passes. That is found by the test-coverage analyzer, not the code-quality analyzer. Whether it is exploitable depends on callers and on how the DB handles NaN, which are not visible, and an unknown tier would also fall into the enterprise feature list at lines 134-136. Validate tier against an allow-list, check that payment.amount is a finite number or drop it from the client payload, and add a Luhn check and digit-only checks for card number and CVV (lines 65, 70).
+        <br><small>Files: src/premium.ts</small>
+      </li>
+    
+      <li class="rec-high">
+        <span class="priority">[HIGH]</span>
+        <strong>correctness</strong>: Fix the money and date logic. Use integer cents with a single rounding (line 108, premium total 11.07891 today), treat cards as valid through the end of their expiry month (line 82, a current-month card is currently rejected), pass a radix to parseInt, and make hasFeatureAccess fail closed on an Invalid Date and on malformed or non-array features (lines 159-168). Confirm whether the features column is text or jsonb before keeping JSON.parse/JSON.stringify, and decide the renewal, upgrade and downgrade rules for the upsert (lines 138-143).
+        <br><small>Files: src/premium.ts</small>
+      </li>
+    
+      <li class="rec-high">
+        <span class="priority">[HIGH]</span>
+        <strong>test-coverage</strong>: Add src/premium.test.ts; coverage for this file is currently an estimated 0%. Mock &#39;./database&#39; (the real mock always returns []) and use fake timers. Cover first: the insufficient-payment boundaries and amounts for both tiers, invalid or NaN tier and amount, upgrade failure after a successful charge, charge failure returning false without upgrading, every validation branch including the expiry boundary, tier-specific feature lists, hasFeatureAccess for no row, expired, Invalid Date, missing feature and malformed JSON, and the getUserSubscription mapping and null case. Some tests will deliberately fail until the defects above are fixed.
+        <br><small>Files: src/premium.ts, src/premium.test.ts</small>
+      </li>
+    </ul>
+
+  <h2>File Analysis</h2>
+  
+      <section class="file-review">
+        <h3>src/premium.ts</h3>
+        <p>Quality 22/100 · Estimated coverage 0%</p>
+        <h4>Code quality</h4>
+        <ul><li><strong>Line 115 · high</strong>: chargeCard never contacts a payment gateway. It inserts a row into `payments` with the hardcoded status &#39;completed&#39; and returns true if the insert does not throw. processPremiumPayment then upgrades the user, so a subscription is granted without any real charge. The payment row (line 117) has no user id, currency or gateway transaction id, so it cannot be reconciled or refunded. Line 116 says &#39;Simulate&#39;, but nothing prevents this path from running in production. Callers and deployment are not visible in the PR, so how it is used is unknown. <br><small>Suggestion: Integrate a real payment provider (Stripe, Adyen, etc.) using a client-side token or payment-method id, and store the gateway transaction id and returned status with user_id and currency. Inject a PaymentGateway interface and keep the simulated implementation out of production builds.</small></li><li><strong>Line 16 · high</strong>: PaymentDetails carries the full card number, expiry and CVV to the server (validated at lines 61-89, passed to chargeCard at line 45). Handling raw card data brings the service into PCI DSS scope. The CVV must not be stored after authorization, and nothing in the types prevents callers from logging or serializing the whole object. Only the last four digits are persisted here (line 118). <br><small>Suggestion: Use gateway-hosted fields or tokenization so the backend receives only an opaque payment-method token, and drop cardNumber/cvv from PaymentDetails. If raw data must be handled, keep it in memory only, never log it, and document the PCI scope.</small></li><li><strong>Line 45 · high</strong>: Charging and upgrading are not atomic or idempotent. If upgradeUserSubscription (line 52) throws after chargeCard succeeded (line 45), the customer is charged but not upgraded, with no refund, retry or transaction. The payment row has no user id, so it is hard to find later. There is no idempotency key, so a retry or double submit can charge twice. The ON CONFLICT upsert at line 141 hides duplicates rather than preventing them. <br><small>Suggestion: Accept an idempotency key and pass it to the gateway. Record a pending payment, then mark it completed and upsert the subscription in one DB transaction. Refund automatically or queue for reconciliation if the upgrade fails, or fulfil from a verified gateway webhook.</small></li><li><strong>Line 40 · medium</strong>: The comparison `payment.amount &lt; amount` is false when payment.amount is undefined or NaN at runtime (TypeScript types are not enforced at runtime), so the insufficient-payment check is skipped. The charge uses the server-computed amount, so the monetary impact is limited, but a client-supplied amount is validated and then ignored, which is misleading and brittle. <br><small>Suggestion: Drop `amount` from the client payload and charge only the server-computed price. If it must stay, check Number.isFinite and compare against the server price in integer cents.</small></li><li><strong>Line 108 · medium</strong>: Money is calculated in floating point and never rounded to cents: premium is 9.99 * (1 + 0.08 + 0.029) = 11.07891 and enterprise is 55.43891. That unrounded value is compared at line 40 and persisted at line 121. A gateway would reject or round the fractional amount, and the stored value may not match what was billed (a client paying 11.08 passes and 11.07 fails). PRICING, the tax rate and the fee are hardcoded and rebuilt on every call (lines 96-103), and the processing fee is passed on to the customer. <br><small>Suggestion: Use integer minor units (e.g. PRICING_CENTS = {premium: 999, enterprise: 4999}) with a single Math.round, hoist the constants to module level, make tax and fee configurable, and return a {subtotal, tax, fee, total} breakdown.</small></li><li><strong>Line 65 · medium</strong>: Card validation is weak. It only checks that the card number has 16 characters, so non-numeric strings pass and valid 15-digit Amex or 13-19-digit cards are rejected. CVV (line 70) is checked for length only. There is no Luhn check. Destructuring at line 62 throws a TypeError if a field is missing or not a string, because the type contract is not enforced at runtime. &#39;Invalid payment details&#39; gives no field-level detail. <br><small>Suggestion: Validate with /^\d{13,19}$/ plus a Luhn check, /^\d{3,4}$/ for CVV, and typeof checks (e.g. via zod) at the boundary, or delegate card validation to the gateway.</small></li><li><strong>Line 82 · medium</strong>: The expiry check builds new Date(2000 + yy, month - 1), the first instant of the expiry month in server-local time. Cards are valid through the end of their expiry month, so a card expiring in the current month is wrongly rejected from the 1st onward. The result depends on server timezone, and parseInt is called without a radix. <br><small>Suggestion: Compare against the first instant of the following month (e.g. new Date(2000 + yy, month, 1) &lt;= now), use UTC, and pass a radix or use Number().</small></li><li><strong>Line 162 · medium</strong>: The feature access check fails open on bad data. If valid_until is undefined or unparsable, new Date(...) (line 159) is an Invalid Date and `validUntil &lt; new Date()` is false, so expiry is not enforced. JSON.parse(subscription.features) at line 167 has no try/catch, so malformed data throws instead of denying access. Rows are typed `any`. Whether valid_until can be null/undefined depends on the DB schema, which is not visible. <br><small>Suggestion: Deny unless the date is valid and in the future (Number.isNaN(validUntil.getTime()) || validUntil &lt;= new Date() =&gt; return false), and wrap parsing in try/catch or validate the result is a string[].</small></li><li><strong>Line 141 · medium</strong>: The upsert unconditionally overwrites tier, valid_until and features, and always sets valid_until to now plus one year (lines 138-139). An early renewal loses remaining time, and an enterprise user buying premium is silently downgraded. No payment id is linked to the subscription. JSON.stringify (line 143) and JSON.parse (lines 167, 188) assume a text column; with a jsonb column a driver such as pg returns a parsed value, so parse would throw and writing a string would double-encode. The schema is not visible. setFullYear on Feb 29 rolls to Mar 1. <br><small>Suggestion: Make renewal/upgrade/downgrade rules explicit (extend from max(now, existing valid_until), reject or prorate downgrades), store the payment id on the subscription, align the column type with (de)serialization, and derive features from a shared TIER_FEATURES constant.</small></li><li><strong>Line 150 · medium</strong>: processPremiumPayment (line 27), hasFeatureAccess (line 150) and getUserSubscription (line 175) take a caller-supplied userId and do no authentication or ownership check. If exposed through an API that forwards a user-controlled id, one user could upgrade or read another user&#39;s subscription (IDOR). This depends on callers that are not in the PR, so it is a risk to verify, not a confirmed exploit. <br><small>Suggestion: Derive userId from the authenticated session/token at the boundary, document that these functions must not receive untrusted ids, or add an explicit authorization check.</small></li><li><strong>Line 186 · low</strong>: Database rows are untyped `any`, and row.tier is returned as the Subscription tier union without validation. JSON.parse(row.features) (line 188) has no error handling, so a bad row yields a wrongly typed object or a thrown SyntaxError at runtime despite strict mode. <br><small>Suggestion: Add a mapRowToSubscription function that validates tier against the allowed values and features as string[], and throws a domain error on invalid data.</small></li><li><strong>Line 124 · low</strong>: The catch block logs with console.error and returns false, so a DB/infrastructure failure is indistinguishable from a declined card. The error contract is inconsistent: invalid details and low amounts throw (lines 34, 41) while a charge failure returns false (line 48). Logging the raw error may leak driver details and carries no user or payment correlation id. <br><small>Suggestion: Use typed errors (e.g. PaymentDeclinedError vs PaymentSystemError) or a {ok, reason} result, and a structured logger with a correlation id and redaction.</small></li><li><strong>Line 1 · medium</strong>: The file header and most functions carry comments stating there are no tests (lines 4, 25, 59, 93, 113, 131, 148, 173), and no premium test file exists in the PR. The untested code covers payments, pricing, expiry parsing and access control, and the issues above are real defects in those paths. Direct use of the `db` singleton (line 7) makes the module hard to test without module mocking. <br><small>Suggestion: Add src/premium.test.ts covering pricing and rounding, expiry boundaries, amount validation, charge-then-upgrade failure and access checks, inject db and the payment gateway, and remove the warning banners once tests exist.</small></li></ul>
+        <h4>Test gaps</h4>
+        <ul><li><strong>src/premium.ts:95-109 (calculateSubscriptionPrice), reached from processPremiumPayment lines 38-41 with an invalid runtime tier · critical</strong>: jest.mock(&#39;./database&#39;) so db.query resolves []. Call processPremiumPayment(&#39;u1&#39;, {cardNumber:&#39;4111111111111111&#39;, expiryDate:&#39;12/99&#39;, cvv:&#39;123&#39;, amount:0.01}, &#39;gold&#39; as any) and assert it rejects, or at minimum that db.query is not called with an INSERT. This test fails on the current code, which exposes the defect. Repeat with &#39;free&#39; and undefined.</li><li><strong>processPremiumPayment lines 40-42 (insufficient payment) · critical</strong>: With a valid card and mocked db.query: (a) premium with amount 9.99 (base price only) rejects with &#39;Insufficient payment amount&#39; and db.query is not called; (b) amount 11.07 rejects; (c) amount 11.07891 resolves true; (d) enterprise 55.43 rejects and 55.44 resolves true.</li><li><strong>src/premium.ts:40 (NaN, Infinity and negative amounts) · critical</strong>: Call processPremiumPayment with valid card details, tier &#39;premium&#39; and amount NaN and expect a rejection with &#39;Insufficient payment amount&#39; (fails today, exposing the bug). Add amount -5 and assert it rejects.</li><li><strong>processPremiumPayment lines 52-54 (upgrade fails after a successful charge) · critical</strong>: Mock db.query with mockResolvedValueOnce([]) for the payments INSERT then mockRejectedValueOnce(new Error(&#39;db down&#39;)) for the subscription upsert. Assert rejects.toThrow(&#39;db down&#39;) and db.query toHaveBeenCalledTimes(2), documenting the charged-without-upgrade state; update once compensation exists.</li><li><strong>src/premium.ts:159-163 (expiry boundary and Invalid Date in hasFeatureAccess) · critical</strong>: With fake timers at 2026-12-02T00:00:00Z: valid_until &#39;garbage&#39; and undefined with features &#39;[&quot;analytics&quot;]&#39; should return false (fails today, exposing fail-open). Note new Date(null) is the epoch and returns false. valid_until equal to now returns true; one millisecond earlier returns false.</li><li><strong>chargeCard lines 120-126 (db failure returns false) · high</strong>: Mock db.query to reject once with new Error(&#39;conn refused&#39;) and spy on console.error. Assert the result is false, db.query was called once (INSERT only), console.error was called with &#39;Payment failed:&#39;, and no console.error argument contains the full 16-digit card number.</li><li><strong>chargeCard lines 117-122 (success path and stored data) · high</strong>: Run a successful processPremiumPayment with cardNumber &#39;4111111111111111&#39; and cvv &#39;123&#39;. Assert the first db.query call&#39;s SQL contains &#39;INSERT INTO payments&#39; and params equal [&#39;1111&#39;, ~11.07891, &#39;completed&#39;] (use toBeCloseTo), and that JSON.stringify of all calls contains neither the full card number nor the CVV as a param.</li><li><strong>processPremiumPayment lines 27-55 (happy path) · high</strong>: With a mocked db.query resolving [], call processPremiumPayment(&#39;u1&#39;, {cardNumber:&#39;4111111111111111&#39;, expiryDate:&#39;12/99&#39;, cvv:&#39;123&#39;, amount:20}, &#39;premium&#39;). Assert it resolves true, db.query was called twice (payments INSERT then subscriptions upsert), and the second call&#39;s params are [&#39;u1&#39;,&#39;premium&#39;, expect.any(Date), the JSON-encoded premium feature list].</li><li><strong>processPremiumPayment lines 33-35 and validatePaymentDetails lines 61-89 (invalid details throw) · high</strong>: it.each over invalid inputs asserting rejects.toThrow(&#39;Invalid payment details&#39;) and db.query not called: 15-digit card, 17-digit card, empty card, CVV &#39;12&#39;, CVV &#39;12345&#39;, expiry &#39;13/30&#39;, &#39;00/30&#39;, &#39;1/30&#39;, &#39;12/2030&#39;, &#39;12-30&#39;.</li><li><strong>src/premium.ts:65 (card number length) · high</strong>: &#39;4111111111111111&#39; with valid CVV/expiry resolves true; 15-digit and 17-digit cards reject with &#39;Invalid payment details&#39;. Add a characterization test with &#39;abcdefghijklmnop&#39; pinning the current accept behavior with a TODO, to flip to a rejection once digit validation is added.</li><li><strong>src/premium.ts:81-85 (expiry comparison and current-month boundary) · high</strong>: jest.useFakeTimers().setSystemTime(new Date(2026,11,15)): &#39;11/26&#39; (past) rejects; &#39;12/26&#39; (current month) should resolve true (fails today, exposing the defect); &#39;01/27&#39; resolves true. Restore real timers in afterEach.</li><li><strong>calculateSubscriptionPrice lines 95-109 (totals and rounding) · high</strong>: Through processPremiumPayment with a mocked db, pay exactly 11.07891 for &#39;premium&#39; and assert it resolves true and the first db.query params[1] toBeCloseTo(11.07891, 5). Repeat for &#39;enterprise&#39; with 55.43891. Add an assertion documenting the sub-cent value so any later rounding change is deliberate.</li><li><strong>upgradeUserSubscription lines 133-144 (tier-specific features and validity) · high</strong>: With fake timers at 2026-12-02T00:00:00Z, after a successful &#39;premium&#39; payment assert the subscription call SQL contains &#39;ON CONFLICT (user_id) DO UPDATE&#39;, params[0]===&#39;u1&#39;, params[1]===&#39;premium&#39;, params[2] is a Date in 2027, and JSON.parse(params[3]) equals the exact 3-item premium list. Repeat for &#39;enterprise&#39; with the exact 5-item list.</li><li><strong>hasFeatureAccess lines 150-169 (no row, valid, expired, feature missing) · high</strong>: With fake timers at 2026-12-02: [] gives false; a future valid_until with features &#39;[&quot;analytics&quot;]&#39; gives true for &#39;analytics&#39; and false for &#39;export&#39;; valid_until &#39;2026-01-01&#39; gives false even if the feature is listed. Assert the query is called with params [&#39;u1&#39;] and that the SQL is parameterized.</li><li><strong>src/premium.ts:167 (JSON.parse of features in hasFeatureAccess) · high</strong>: With a future valid_until: features &#39;not-json&#39; rejects with SyntaxError (documenting current behavior), &#39;{}&#39; throws a TypeError from .includes, and &#39;&quot;analytics&quot;&#39; makes hasFeatureAccess(&#39;u1&#39;,&#39;analy&#39;) return true (substring false positive). Switch to false expectations once hardened.</li><li><strong>hasFeatureAccess lines 150-169 (database failure) · medium</strong>: Mock db.query to reject with new Error(&#39;db down&#39;) and assert hasFeatureAccess rejects.toThrow(&#39;db down&#39;), so a later move to fail-closed is a deliberate test change.</li><li><strong>src/premium.ts:70 (CVV length 3 or 4) · medium</strong>: it.each with valid card/expiry: &#39;123&#39; and &#39;1234&#39; resolve true; &#39;12&#39;, &#39;12345&#39; and &#39;&#39; reject with &#39;Invalid payment details&#39;. Add a characterization case showing &#39;abc&#39; is currently accepted.</li><li><strong>src/premium.ts:75-77 (expiry regex) · medium</strong>: it.each: accept &#39;01/99&#39; and &#39;12/99&#39;; reject &#39;00/99&#39;, &#39;13/99&#39;, &#39;1/99&#39;, &#39;01/9&#39;, &#39;01/999&#39;, &#39;0199&#39;, &#39;01-99&#39;, &#39; 01/99&#39; and &#39;&#39; with &#39;Invalid payment details&#39;.</li><li><strong>getUserSubscription lines 175-190 (found row mapping) · medium</strong>: Mock db.query to resolve [{user_id:&#39;u1&#39;, tier:&#39;premium&#39;, valid_until:&#39;2027-01-01T00:00:00.000Z&#39;, features:&#39;[&quot;a&quot;,&quot;b&quot;]&#39;}] and assert the result equals {userId:&#39;u1&#39;, tier:&#39;premium&#39;, validUntil:new Date(&#39;2027-01-01T00:00:00.000Z&#39;), features:[&#39;a&#39;,&#39;b&#39;]}, validUntil is a Date, and params are [&#39;u1&#39;].</li><li><strong>src/premium.ts:179-181 (getUserSubscription no row) · medium</strong>: Mock db.query to resolve [] and assert getUserSubscription(&#39;missing&#39;) is null and db.query was called once with [&#39;missing&#39;].</li><li><strong>src/premium.ts:183-189 (malformed row and expired subscription in getUserSubscription) · medium</strong>: (a) features &#39;oops&#39; rejects with SyntaxError; (b) a past valid_until is still returned (pins that expiry is not filtered); (c) tier &#39;gold&#39; is returned unchanged as a characterization test.</li><li><strong>src/premium.ts:33-55 (concurrency and double charge) · medium</strong>: With db.query resolving [], run Promise.all of two identical processPremiumPayment calls and assert two payments INSERTs occurred, documenting the lack of idempotency; change to one if a guard is added.</li><li><strong>src/premium.ts:138-139 (one-year expiry on Feb 29) · low</strong>: With fake timers at 2028-02-29T12:00:00Z run a successful payment and assert params[2] is 2029-03-01 to pin the current behavior.</li></ul>
+        <h4>Refactoring</h4>
+        <ul><li><strong>modernize · src/premium.ts:11,30,95,133</strong>: The union &#39;premium&#39; | &#39;enterprise&#39; is written out at lines 30, 95 and 133, and Subscription.tier repeats it with &#39;free&#39; added (line 11). Add shared exported type aliases.<pre>tier: &#39;free&#39; | &#39;premium&#39; | &#39;enterprise&#39;;
+...
+tier: &#39;premium&#39; | &#39;enterprise&#39;
+...
+function calculateSubscriptionPrice(tier: &#39;premium&#39; | &#39;enterprise&#39;): number
+→ export type PaidTier = &#39;premium&#39; | &#39;enterprise&#39;;
+export type Tier = &#39;free&#39; | PaidTier;
+
+tier: Tier;
+...
+tier: PaidTier
+...
+function calculateSubscriptionPrice(tier: PaidTier): number</pre></li><li><strong>simplify · src/premium.ts:95-109</strong>: PRICING, TAX_RATE and PROCESSING_FEE are rebuilt on every call. Hoist them to typed module-level constants keyed by PaidTier; the tax and fee temporaries are unnecessary.<pre>function calculateSubscriptionPrice(tier: &#39;premium&#39; | &#39;enterprise&#39;): number {
+  const PRICING = { premium: 9.99, enterprise: 49.99 };
+  const basePrice = PRICING[tier];
+  const TAX_RATE = 0.08;
+  const PROCESSING_FEE = 0.029;
+  const tax = basePrice * TAX_RATE;
+  const fee = basePrice * PROCESSING_FEE;
+  return basePrice + tax + fee;
+}
+→ const BASE_PRICES: Readonly&lt;Record&lt;PaidTier, number&gt;&gt; = {
+  premium: 9.99,
+  enterprise: 49.99,
+};
+const TAX_RATE = 0.08;
+const PROCESSING_FEE_RATE = 0.029;
+
+function calculateSubscriptionPrice(tier: PaidTier): number {
+  return BASE_PRICES[tier] * (1 + TAX_RATE + PROCESSING_FEE_RATE);
+}</pre></li><li><strong>simplify · src/premium.ts:95-109,40-42</strong>: Money is computed as a float (e.g. 9.99 * 1.109 = 11.07891) and compared with payment.amount using `&lt;`. Computing the price in integer cents, rounded once, keeps arithmetic and comparison exact. Keep PaymentDetails.amount in dollars and convert at the boundary so the public API is unchanged. This changes the billed amount (rounded to cents), so confirm the pricing intent first.<pre>const amount = calculateSubscriptionPrice(tier);
+if (payment.amount &lt; amount) {
+  throw new Error(&#39;Insufficient payment amount&#39;);
+}
+→ const BASE_PRICE_CENTS: Readonly&lt;Record&lt;PaidTier, number&gt;&gt; = { premium: 999, enterprise: 4999 };
+
+function calculateSubscriptionPriceCents(tier: PaidTier): number {
+  return Math.round(BASE_PRICE_CENTS[tier] * (1 + TAX_RATE + PROCESSING_FEE_RATE));
+}
+
+const amountCents = calculateSubscriptionPriceCents(tier);
+if (Math.round(payment.amount * 100) &lt; amountCents) {
+  throw new Error(&#39;Insufficient payment amount&#39;);
+}</pre></li><li><strong>simplify · src/premium.ts:133-136</strong>: The ternary repeats the premium features inside the enterprise list. Move the tier-to-features mapping into a typed constant and derive enterprise from premium.<pre>const features = tier === &#39;premium&#39;
+  ? [&#39;unlimited_todos&#39;, &#39;priority_support&#39;, &#39;custom_themes&#39;]
+  : [&#39;unlimited_todos&#39;, &#39;priority_support&#39;, &#39;custom_themes&#39;, &#39;api_access&#39;, &#39;team_collaboration&#39;];
+→ const PREMIUM_FEATURES = [&#39;unlimited_todos&#39;, &#39;priority_support&#39;, &#39;custom_themes&#39;] as const;
+const TIER_FEATURES: Readonly&lt;Record&lt;PaidTier, readonly string[]&gt;&gt; = {
+  premium: PREMIUM_FEATURES,
+  enterprise: [...PREMIUM_FEATURES, &#39;api_access&#39;, &#39;team_collaboration&#39;],
+};
+
+const features = TIER_FEATURES[tier];</pre></li><li><strong>extract-function · src/premium.ts:158-168,183-189</strong>: hasFeatureAccess and getUserSubscription each query the same table, parse valid_until into a Date and JSON.parse features. Extract a typed row mapper and have hasFeatureAccess reuse getUserSubscription, with a small isActive helper naming the expiry check. Note the isActive example uses &gt;= now, which differs slightly from the current strict-less-than check at the exact boundary.<pre>// hasFeatureAccess
+const rows = await db.query(&#39;SELECT features, valid_until FROM subscriptions WHERE user_id = $1&#39;, [userId]);
+if (rows.length === 0) return false;
+const validUntil = new Date(rows[0].valid_until);
+if (validUntil &lt; new Date()) return false;
+const features = JSON.parse(rows[0].features);
+return features.includes(feature);
+→ interface SubscriptionRow {
+  user_id: string;
+  tier: Tier;
+  valid_until: string | Date;
+  features: string;
+}
+
+function toSubscription(row: SubscriptionRow): Subscription {
+  return {
+    userId: row.user_id,
+    tier: row.tier,
+    validUntil: new Date(row.valid_until),
+    features: JSON.parse(row.features),
+  };
+}
+
+const isActive = (s: Subscription, now = new Date()): boolean =&gt; s.validUntil &gt;= now;
+
+export async function hasFeatureAccess(userId: string, feature: string): Promise&lt;boolean&gt; {
+  const sub = await getUserSubscription(userId);
+  return sub !== null &amp;&amp; isActive(sub) &amp;&amp; sub.features.includes(feature);
+}</pre></li><li><strong>extract-function · src/premium.ts:61-89</strong>: validatePaymentDetails mixes four checks using repeated early returns, and parses expiry with parseInt without a radix. Extract named predicates, including isCardExpired(expiryDate, now) that takes the clock as a parameter, and pass radix 10. This refactor preserves existing behavior, including the current-month rejection bug, which should be fixed separately.<pre>if (cardNumber.length !== 16) { return false; }
+if (cvv.length !== 3 &amp;&amp; cvv.length !== 4) { return false; }
+const expiryRegex = /^(0[1-9]|1[0-2])\/\d{2}$/;
+if (!expiryRegex.test(expiryDate)) { return false; }
+const [month, year] = expiryDate.split(&#39;/&#39;);
+const expiryDateObj = new Date(2000 + parseInt(year), parseInt(month) - 1);
+if (expiryDateObj &lt; new Date()) { return false; }
+return true;
+→ const EXPIRY_PATTERN = /^(0[1-9]|1[0-2])\/\d{2}$/;
+
+function isCardExpired(expiryDate: string, now: Date = new Date()): boolean {
+  const [month, year] = expiryDate.split(&#39;/&#39;).map(part =&gt; parseInt(part, 10));
+  return new Date(2000 + year, month - 1) &lt; now;
+}
+
+function validatePaymentDetails({ cardNumber, expiryDate, cvv }: PaymentDetails, now = new Date()): boolean {
+  return (
+    cardNumber.length === 16 &amp;&amp;
+    (cvv.length === 3 || cvv.length === 4) &amp;&amp;
+    EXPIRY_PATTERN.test(expiryDate) &amp;&amp;
+    !isCardExpired(expiryDate, now)
+  );
+}</pre></li><li><strong>pattern-improvement · src/premium.ts:7,121,143,152,177</strong>: All I/O goes through the module-level `db` singleton, so tests must jest.mock &#39;./database&#39;. Accept the already-exported Database interface as a trailing parameter defaulting to the real db, and thread it through the private helpers.<pre>import { db } from &#39;./database&#39;;
+
+export async function hasFeatureAccess(userId: string, feature: string): Promise&lt;boolean&gt; {
+  const rows = await db.query(query, [userId]);
+  ...
+}
+→ import { db as defaultDb, Database } from &#39;./database&#39;;
+
+export async function hasFeatureAccess(
+  userId: string,
+  feature: string,
+  database: Database = defaultDb
+): Promise&lt;boolean&gt; {
+  const rows = await database.query(query, [userId]);
+  ...
+}</pre></li><li><strong>simplify · src/premium.ts:117,141,151,176</strong>: SQL strings are scattered through the functions, and the upsert at line 141 is a long single line. Hoist them to named module-level constants, using a template literal for the upsert.<pre>const query = &#39;INSERT INTO subscriptions (user_id, tier, valid_until, features) VALUES ($1, $2, $3, $4) ON CONFLICT (user_id) DO UPDATE SET tier = $2, valid_until = $3, features = $4&#39;;
+→ const UPSERT_SUBSCRIPTION_SQL = `
+  INSERT INTO subscriptions (user_id, tier, valid_until, features)
+  VALUES ($1, $2, $3, $4)
+  ON CONFLICT (user_id) DO UPDATE
+  SET tier = $2, valid_until = $3, features = $4`;
+const SELECT_SUBSCRIPTION_SQL = &#39;SELECT * FROM subscriptions WHERE user_id = $1&#39;;
+const INSERT_PAYMENT_SQL = &#39;INSERT INTO payments (card_last_four, amount, status) VALUES ($1, $2, $3)&#39;;</pre></li><li><strong>simplify · src/premium.ts:4,25,59,93,113,131,148,173</strong>: Eight JSDoc blocks carry a &#39;⚠️ NO TESTS&#39; banner and the header has an &#39;⚠️ ISSUE&#39; note. These are review notes rather than documentation, will be wrong once tests exist, and belong in the PR or an issue. Several inline comments (lines 32, 37, 44, 51) only restate the next line. Keep the descriptive sentence and delete the banners.<pre>/**
+ * Calculates subscription price based on tier
+ * ⚠️ NO TESTS - Pricing logic without test coverage
+ */
+→ /** Calculates the subscription price for a tier, including tax and processing fee. */</pre></li></ul>
+      </section>
+    
+
+  <footer>
+    Generated at 2026-12-02T00:00:00.000Z • Duration: 319070ms
+  </footer>
+</body>
+</html>
