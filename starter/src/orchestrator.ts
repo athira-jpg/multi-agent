@@ -67,7 +67,7 @@ export class CodeReviewOrchestrator {
           cwd: this.options.cwd,
           stderr: data => process.stderr.write(data),
           maxTurns: this.options.maxTurns,
-          permissionMode: 'bypassPermissions',
+          permissionMode: 'dontAsk',
           settingSources: ['project'],
           strictMcpConfig: true,
           mcpServers: createMcpServersConfig(),
@@ -77,10 +77,10 @@ export class CodeReviewOrchestrator {
             'refactoring-suggester': refactoringSuggester
           },
           allowedTools: [
-            'Task', 'Read', 'Glob', 'Grep', 'Skill', 'WebSearch',
+            'Task', 'Read', 'Glob', 'Grep', 'Skill',
             'mcp__github__get_pull_request', 'mcp__github__get_pull_request_files',
             'mcp__github__get_file_contents', 'mcp__github__search_code',
-            'mcp__eslint__lint_file'
+            'mcp__eslint__*'
           ],
           outputFormat: { type: 'json_schema', schema }
         }

@@ -5,5 +5,5 @@ export const codeQualityAnalyzer: AgentDefinition = {
   description: 'Reviews changed code for security, correctness, performance, and maintainability issues.',
   prompt: CODE_QUALITY_ANALYZER_PROMPT,
   model: 'inherit',
-  tools: ['Read', 'Glob', 'Grep', 'Skill', 'WebSearch', 'mcp__eslint__lint_file']
+  tools: ['Read', 'Glob', 'Grep', 'Skill', 'mcp__eslint__*']
 };

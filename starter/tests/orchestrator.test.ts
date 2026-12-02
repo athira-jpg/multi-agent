@@ -30,7 +30,10 @@ describe('CodeReviewOrchestrator', () => {
     expect(result.pullRequest).toEqual(report.pullRequest);
     expect(result.metadata.duration).toBeGreaterThanOrEqual(0);
     const config = mockQuery.mock.calls[0]?.[0]?.options;
+    expect(config.permissionMode).toBe('dontAsk');
     expect(config.allowedTools).toContain('Task');
+    expect(config.allowedTools).toContain('mcp__eslint__*');
+    expect(config.allowedTools).not.toContain('WebSearch');
     expect(Object.keys(config.agents)).toEqual([
       'code-quality-analyzer', 'test-coverage-analyzer', 'refactoring-suggester'
     ]);
